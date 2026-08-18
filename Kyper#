@@ -1,0 +1,857 @@
+import tkinter as tk
+from tkinter import messagebox
+import sys
+import re
+import math
+
+
+# ============================================================
+# KYPER# v0.3 PROTOTYPE
+# Python implementation of the Kyper# language
+# ============================================================
+
+VERSION = "0.3.0"
+
+
+class KyperError(Exception):
+    pass
+
+
+# ============================================================
+# CODEXK2 - Runtime layer
+# ============================================================
+
+class CodexK2:
+    def __init__(self):
+        self.variables = {}
+        self.running = True
+
+    def set_variable(self, name, value):
+        self.variables[name] = value
+
+    def get_variable(self, name):
+        if name not in self.variables:
+            raise KyperError(
+                f"Variable '{name}' does not exist."
+            )
+        return self.variables[name]
+
+
+# ============================================================
+# SDK2 - Graphics / GUI library
+# ============================================================
+
+class SDK2:
+    def __init__(self):
+        self.root = None
+        self.canvas = None
+
+    def window(self, title, width, height):
+        if self.root:
+            return
+
+        self.root = tk.Tk()
+        self.root.title(title)
+        self.root.geometry(f"{width}x{height}")
+        self.root.configure(bg="black")
+
+        self.canvas = tk.Canvas(
+            self.root,
+            bg="black",
+            highlightthickness=0
+        )
+
+        self.canvas.pack(
+            fill="both",
+            expand=True
+        )
+
+    def clear(self):
+        if self.canvas:
+            self.canvas.delete("all")
+
+    def rectangle(self, x, y, width, height):
+        if self.canvas:
+            self.canvas.create_rectangle(
+                x,
+                y,
+                x + width,
+                y + height,
+                outline="white"
+            )
+
+    def circle(self, x, y, radius):
+        if self.canvas:
+            self.canvas.create_oval(
+                x - radius,
+                y - radius,
+                x + radius,
+                y + radius,
+                outline="white"
+            )
+
+    def line(self, x1, y1, x2, y2):
+        if self.canvas:
+            self.canvas.create_line(
+                x1,
+                y1,
+                x2,
+                y2,
+                fill="white"
+            )
+
+    def text(self, text, x, y):
+        if self.canvas:
+            self.canvas.create_text(
+                x,
+                y,
+                text=text,
+                fill="white",
+                font=("Arial", 18)
+            )
+
+    def button(self, text, command):
+        if not self.root:
+            raise KyperError(
+                "Create a Window before creating a Button."
+            )
+
+        button = tk.Button(
+            self.root,
+            text=text,
+            command=command
+        )
+
+        button.pack(pady=5)
+
+    def error_box(self, title, text):
+        if self.root:
+            messagebox.showerror(
+                title,
+                text,
+                parent=self.root
+            )
+        else:
+            messagebox.showerror(title, text)
+
+    def run(self):
+        if self.root:
+            self.root.mainloop()
+
+
+# ============================================================
+# BYTEBEAT
+# ============================================================
+
+class Bytebeat:
+    def __init__(self):
+        self.expression = None
+
+    def set_expression(self, expression):
+        self.expression = expression
+
+    def show_info(self):
+        if self.expression:
+            print(
+                "Kyper# Bytebeat expression:",
+                self.expression
+            )
+        else:
+            print("No Bytebeat expression loaded.")
+
+
+# ============================================================
+# KYPER# INTERPRETER
+# ============================================================
+
+class Kyper:
+    def __init__(self):
+        self.runtime = CodexK2()
+        self.sdk2 = SDK2()
+        self.bytebeat = Bytebeat()
+
+    # --------------------------------------------------------
+    # Expression evaluator
+    # --------------------------------------------------------
+
+    def value(self, expression):
+
+        expression = expression.strip()
+
+        # String
+        if (
+            len(expression) >= 2
+            and expression[0] == '"'
+            and expression[-1] == '"'
+        ):
+            return expression[1:-1]
+
+        # Integer
+        if re.fullmatch(r"-?\d+", expression):
+            return int(expression)
+
+        # Decimal
+        if re.fullmatch(
+            r"-?\d+\.\d+",
+            expression
+        ):
+            return float(expression)
+
+        # Variable
+        if expression in self.runtime.variables:
+            return self.runtime.variables[expression]
+
+        # Math functions
+        if expression.startswith("Math.Sqrt("):
+            inside = expression[10:-1]
+            return math.sqrt(
+                self.value(inside)
+            )
+
+        # Arithmetic
+        match = re.fullmatch(
+            r"(.+?)\s*([\+\-\*/])\s*(.+)",
+            expression
+        )
+
+        if match:
+
+            left = self.value(
+                match.group(1)
+            )
+
+            operator = match.group(2)
+
+            right = self.value(
+                match.group(3)
+            )
+
+            if operator == "+":
+                return left + right
+
+            if operator == "-":
+                return left - right
+
+            if operator == "*":
+                return left * right
+
+            if operator == "/":
+
+                if right == 0:
+                    raise KyperError(
+                        "Cannot divide by zero."
+                    )
+
+                return left / right
+
+        raise KyperError(
+            f"Unknown expression: {expression}"
+        )
+
+    # --------------------------------------------------------
+    # Conditions
+    # --------------------------------------------------------
+
+    def condition(self, expression):
+
+        operators = [
+            "==",
+            "!=",
+            ">=",
+            "<=",
+            ">",
+            "<"
+        ]
+
+        for operator in operators:
+
+            if operator in expression:
+
+                left, right = expression.split(
+                    operator,
+                    1
+                )
+
+                left = self.value(left)
+                right = self.value(right)
+
+                if operator == "==":
+                    return left == right
+
+                if operator == "!=":
+                    return left != right
+
+                if operator == ">":
+                    return left > right
+
+                if operator == "<":
+                    return left < right
+
+                if operator == ">=":
+                    return left >= right
+
+                if operator == "<=":
+                    return left <= right
+
+        raise KyperError(
+            "Invalid condition."
+        )
+
+    # --------------------------------------------------------
+    # Execute one command
+    # --------------------------------------------------------
+
+    def execute(self, line, line_number):
+
+        line = line.strip()
+
+        if not line:
+            return
+
+        if line.startswith("//"):
+            return
+
+        # ----------------------------------------------------
+        # Core
+        # ----------------------------------------------------
+
+        if line == "Main import();":
+            return
+
+        if line == "Return System0();":
+            self.runtime.running = False
+            return
+
+        # ----------------------------------------------------
+        # Print
+        # ----------------------------------------------------
+
+        match = re.fullmatch(
+            r"Print\((.+)\);",
+            line
+        )
+
+        if match:
+
+            result = self.value(
+                match.group(1)
+            )
+
+            print(result)
+            return
+
+        # ----------------------------------------------------
+        # Int
+        # ----------------------------------------------------
+
+        match = re.fullmatch(
+            r"Int\s+([A-Za-z_]\w*)\s*=\s*(.+);",
+            line
+        )
+
+        if match:
+
+            name = match.group(1)
+
+            result = self.value(
+                match.group(2)
+            )
+
+            if not isinstance(
+                result,
+                int
+            ):
+                raise KyperError(
+                    "Int requires an integer."
+                )
+
+            self.runtime.set_variable(
+                name,
+                result
+            )
+
+            return
+
+        # ----------------------------------------------------
+        # Set
+        # ----------------------------------------------------
+
+        match = re.fullmatch(
+            r"Set\s+([A-Za-z_]\w*)\s*=\s*(.+);",
+            line
+        )
+
+        if match:
+
+            name = match.group(1)
+
+            result = self.value(
+                match.group(2)
+            )
+
+            self.runtime.set_variable(
+                name,
+                result
+            )
+
+            return
+
+        # ----------------------------------------------------
+        # Input
+        # ----------------------------------------------------
+
+        match = re.fullmatch(
+            r'Input\s+([A-Za-z_]\w*)\s*=\s*"(.+)";',
+            line
+        )
+
+        if match:
+
+            name = match.group(1)
+
+            prompt = match.group(2)
+
+            result = input(prompt)
+
+            self.runtime.set_variable(
+                name,
+                result
+            )
+
+            return
+
+        # ----------------------------------------------------
+        # If
+        # ----------------------------------------------------
+
+        match = re.fullmatch(
+            r"If\s+(.+);",
+            line
+        )
+
+        if match:
+
+            result = self.condition(
+                match.group(1)
+            )
+
+            print(
+                "Kyper# If:",
+                result
+            )
+
+            return
+
+        # ----------------------------------------------------
+        # Window
+        # ----------------------------------------------------
+
+        match = re.fullmatch(
+            r'Window\("(.+)",\s*(\d+),\s*(\d+)\);',
+            line
+        )
+
+        if match:
+
+            title = match.group(1)
+
+            width = int(
+                match.group(2)
+            )
+
+            height = int(
+                match.group(3)
+            )
+
+            self.sdk2.window(
+                title,
+                width,
+                height
+            )
+
+            return
+
+        # ----------------------------------------------------
+        # SDK2 Clear
+        # ----------------------------------------------------
+
+        if line == "SDK2.Clear();":
+
+            self.sdk2.clear()
+            return
+
+        # ----------------------------------------------------
+        # SDK2 Rectangle
+        # ----------------------------------------------------
+
+        match = re.fullmatch(
+            r"SDK2.Rectangle\((\d+),\s*(\d+),\s*(\d+),\s*(\d+)\);",
+            line
+        )
+
+        if match:
+
+            values = [
+                int(x)
+                for x in match.groups()
+            ]
+
+            self.sdk2.rectangle(
+                *values
+            )
+
+            return
+
+        # ----------------------------------------------------
+        # SDK2 Circle
+        # ----------------------------------------------------
+
+        match = re.fullmatch(
+            r"SDK2.Circle\((\d+),\s*(\d+),\s*(\d+)\);",
+            line
+        )
+
+        if match:
+
+            values = [
+                int(x)
+                for x in match.groups()
+            ]
+
+            self.sdk2.circle(
+                *values
+            )
+
+            return
+
+        # ----------------------------------------------------
+        # SDK2 Line
+        # ----------------------------------------------------
+
+        match = re.fullmatch(
+            r"SDK2.Line\((\d+),\s*(\d+),\s*(\d+),\s*(\d+)\);",
+            line
+        )
+
+        if match:
+
+            values = [
+                int(x)
+                for x in match.groups()
+            ]
+
+            self.sdk2.line(
+                *values
+            )
+
+            return
+
+        # ----------------------------------------------------
+        # SDK2 Text
+        # ----------------------------------------------------
+
+        match = re.fullmatch(
+            r'SDK2.Text\("(.+)",\s*(\d+),\s*(\d+)\);',
+            line
+        )
+
+        if match:
+
+            text = match.group(1)
+
+            x = int(
+                match.group(2)
+            )
+
+            y = int(
+                match.group(3)
+            )
+
+            self.sdk2.text(
+                text,
+                x,
+                y
+            )
+
+            return
+
+        # ----------------------------------------------------
+        # ErrorBox
+        # ----------------------------------------------------
+
+        match = re.fullmatch(
+            r'ErrorBox\("(.+)",\s*"(.+)"\);',
+            line
+        )
+
+        if match:
+
+            self.sdk2.error_box(
+                match.group(1),
+                match.group(2)
+            )
+
+            return
+
+        # ----------------------------------------------------
+        # Bytebeat
+        # ----------------------------------------------------
+
+        match = re.fullmatch(
+            r'Bytebeat\("(.+)"\);',
+            line
+        )
+
+        if match:
+
+            self.bytebeat.set_expression(
+                match.group(1)
+            )
+
+            self.bytebeat.show_info()
+
+            return
+
+        # ----------------------------------------------------
+        # Unsupported external game tampering
+        # ----------------------------------------------------
+
+        if (
+            "Inject" in line
+            or "ProcessMemory" in line
+            or "GameProcess" in line
+        ):
+
+            raise KyperError(
+                "KYP-403: Unsupported external "
+                "game/process modification."
+            )
+
+        # ----------------------------------------------------
+        # Unknown command
+        # ----------------------------------------------------
+
+        raise KyperError(
+            f"Unknown Kyper# command: {line}"
+        )
+
+    # --------------------------------------------------------
+    # Run .kyp file
+    # --------------------------------------------------------
+
+    def run_file(self, filename):
+
+        if not filename.endswith(".kyp"):
+
+            raise KyperError(
+                "Kyper# programs must use the .kyp extension."
+            )
+
+        try:
+
+            with open(
+                filename,
+                "r",
+                encoding="utf-8"
+            ) as file:
+
+                lines = file.readlines()
+
+        except FileNotFoundError:
+
+            print(
+                f"Kyper# Error: "
+                f"{filename} not found."
+            )
+
+            return
+
+        for number, line in enumerate(
+            lines,
+            start=1
+        ):
+
+            if not self.runtime.running:
+                break
+
+            try:
+
+                self.execute(
+                    line,
+                    number
+                )
+
+            except Exception as error:
+
+                print(
+                    f"\nKyper# ERROR"
+                )
+
+                print(
+                    f"Line: {number}"
+                )
+
+                print(
+                    error
+                )
+
+                break
+
+        if self.sdk2.root:
+
+            self.sdk2.run()
+
+
+# ============================================================
+# KYPER# LAUNCHER
+# ============================================================
+
+def launcher():
+
+    root = tk.Tk()
+
+    root.title(
+        "Kyper#"
+    )
+
+    root.geometry(
+        "600x400"
+    )
+
+    root.configure(
+        bg="black"
+    )
+
+    title = tk.Label(
+        root,
+        text="Hellooo!!!! 👋",
+        fg="white",
+        bg="black",
+        font=("Arial", 24)
+    )
+
+    title.pack(
+        pady=50
+    )
+
+    subtitle = tk.Label(
+        root,
+        text="Ready To Start Learning Kyper#?",
+        fg="white",
+        bg="black",
+        font=("Arial", 16)
+    )
+
+    subtitle.pack(
+        pady=10
+    )
+
+    def start():
+
+        root.destroy()
+
+        print(
+            "Kyper# Launcher"
+        )
+
+        filename = input(
+            "Enter .kyp file: "
+        )
+
+        interpreter = Kyper()
+
+        interpreter.run_file(
+            filename
+        )
+
+    button = tk.Button(
+        root,
+        text="Click me!!!",
+        command=start,
+        font=("Arial", 16)
+    )
+
+    button.pack(
+        pady=30
+    )
+
+    root.mainloop()
+
+
+# ============================================================
+# COMMAND LINE
+# ============================================================
+
+def main():
+
+    print(
+        f"Kyper# v{VERSION}"
+    )
+
+    if len(sys.argv) == 1:
+
+        try:
+            launcher()
+
+        except Exception as error:
+
+            print(
+                "Launcher unavailable:",
+                error
+            )
+
+            filename = input(
+                "Kyper# file: "
+            )
+
+            Kyper().run_file(
+                filename
+            )
+
+        return
+
+    if sys.argv[1] in (
+        "--version",
+        "-v"
+    ):
+
+        print(
+            f"Kyper# {VERSION}"
+        )
+
+        return
+
+    if sys.argv[1] in (
+        "--help",
+        "-h"
+    ):
+
+        print(
+            """
+Kyper# commands
+
+kyper.py
+    Open launcher
+
+kyper.py program.kyp
+    Run a Kyper# program
+
+kyper.py --version
+    Show version
+
+kyper.py --help
+    Show help
+"""
+        )
+
+        return
+
+    filename = sys.argv[1]
+
+    Kyper().run_file(
+        filename
+    )
+
+
+if __name__ == "__main__":
+    main()
